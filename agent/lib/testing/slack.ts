@@ -104,16 +104,16 @@ interface InboundContextOptions {
   thread?: Partial<SlackThread>;
 }
 
+const activeTurnOperations = {
+  activeTurn: unsupported("active turn inspection"),
+};
+
 /**
  * Builds the context supplied to Slack inbound message hooks.
  *
  * @param options - Optional Slack API or thread overrides.
  * @returns Routing context whose session mutation methods fail when unexpectedly called.
  */
-const activeTurnOperations = {
-  activeTurn: unsupported("active turn inspection"),
-};
-
 export const inboundContext = ({
   slack,
   thread,
