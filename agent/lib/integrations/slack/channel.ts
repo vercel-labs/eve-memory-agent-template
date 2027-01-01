@@ -7,7 +7,6 @@ import type {
   SlackMessage,
 } from "eve/channels/slack";
 
-import { requireEnv } from "../../utils/env";
 import {
   createSlackIdentityResolver,
   formatSlackIdentityContext,
@@ -25,13 +24,8 @@ type InboundHandler = NonNullable<SlackChannelConfig["onMessage"]>;
  *
  * @param ctx - Verified inbound webhook context supplied by eve.
  * @param message - Slack message carrying user, workspace, channel, and thread identifiers.
- * @returns eve's authenticated Slack principal with an empty `history`, or null to drop the message.
- * @remarks
- * Bots, the agent itself, and messages without a verified author are dropped,
- * so no message falls back to a shared principal. The empty `history` keeps
- * earlier thread replies in eve's attributed transcript. Without it, eve
- * replays them as conversation turns when a mention starts a session, and
- * another person's earlier request reads like one from the current sender.
+ * @returns eve's authenticated Slack principal, or null to drop the message.
+ * @remarks Empty history keeps earlier thread messages in eve's attributed transcript instead of replaying them as requests from the current sender. Bots, the agent itself, and messages without a verified author are dropped, so no message falls back to a shared principal.
  */
 export const handleExplicitInvocation = (
   ctx: SlackInboundMessageContext,
@@ -67,14 +61,6 @@ export const selectInboundHandlers = ({
 };
 
 /**
- * Drops a person's edit to an earlier message, so an edit never starts another turn.
- *
- * @returns Always null, which tells eve to ignore the edit.
- * @remarks eve otherwise sends edits through the mention and DM handlers, and the agent replies to each one. Pass `onMessageEdited` to {@link createSlackChannel} to deliver edits instead.
- */
-export const ignoreMessageEdit = (): SlackInboundResult => null;
-
-/**
  * Wraps an inbound handler so accepted messages carry Slack profile context.
  *
  * @param handler - Handler that decides whether a message starts a turn.
@@ -103,21 +89,19 @@ export const withIdentityContext = (
 };
 
 /**
- * Builds the native Slack channel configuration: Connect credentials, identity-enriched handlers, and the template's defaults.
+ * Creates the Slack channel using credentials from the configured Vercel Connect connector.
  *
  * @param config - Native channel overrides.
- * @returns The configuration passed to eve's Slack channel.
- * @throws {@link Error} When SLACK_CONNECTOR is missing.
- * @remarks Thread history defaults to messages since the agent's last reply, and edits to earlier messages are ignored unless `onMessageEdited` is supplied.
+ * @returns A channel definition whose inbound turns carry Slack profile context.
+ * @remarks Without SLACK_CONNECTOR, compilation uses slack/placeholder; Slack delivery still requires a configured connector.
+ * @remarks Export this definition from agent/channels/slack.ts to retain the slack runtime name. Thread context defaults to messages since the agent's last reply. Message edits are ignored unless the caller supplies `onMessageEdited`, which runs without identity enrichment.
  */
-export const resolveSlackChannelConfig = (
-  config: CreateSlackChannelConfig = {}
-): SlackChannelConfig => {
+export const createSlackChannel = (config: CreateSlackChannelConfig = {}) => {
   const {
     onMessage,
     onAppMention,
     onDirectMessage,
-    onMessageEdited = ignoreMessageEdit,
+    onMessageEdited = () => null,
     threadContext = { since: "last-agent-reply" },
     ...channelConfig
   } = config;
@@ -128,10 +112,10 @@ export const resolveSlackChannelConfig = (
     onMessage,
   });
 
-  return {
+  return slackChannel({
     ...channelConfig,
     credentials: connectSlackCredentials(
-      requireEnv("SLACK_CONNECTOR", "slack/your-agent")
+      process.env.SLACK_CONNECTOR ?? "slack/placeholder"
     ),
     onAppMention: withIdentityContext(handlers.onAppMention, resolveIdentities),
     onDirectMessage: withIdentityContext(
@@ -141,16 +125,5 @@ export const resolveSlackChannelConfig = (
     onMessage: withIdentityContext(handlers.onMessage, resolveIdentities),
     onMessageEdited,
     threadContext,
-  };
+  });
 };
-
-/**
- * Creates the Slack channel using credentials from the configured Vercel Connect connector.
- *
- * @param config - Native channel overrides.
- * @returns A channel definition whose inbound turns carry Slack profile context.
- * @throws {@link Error} When SLACK_CONNECTOR is missing.
- * @remarks Export this definition from agent/channels/slack.ts to retain the slack runtime name. See {@link resolveSlackChannelConfig} for the defaults it applies.
- */
-export const createSlackChannel = (config: CreateSlackChannelConfig = {}) =>
-  slackChannel(resolveSlackChannelConfig(config));

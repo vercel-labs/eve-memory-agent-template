@@ -10,5 +10,5 @@
     "noEmit": true,
     "lib": ["ES2024"]
   },
-  "include": ["agent/**/*.ts", "e2e/**/*.ts", "evals/**/*.ts"]
+  "include": ["agent/**/*.ts", "evals/**/*.ts"]
 }

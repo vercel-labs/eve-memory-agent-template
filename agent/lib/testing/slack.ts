@@ -110,14 +110,19 @@ interface InboundContextOptions {
  * @param options - Optional Slack API or thread overrides.
  * @returns Routing context whose session mutation methods fail when unexpectedly called.
  */
+const activeTurnOperations = {
+  activeTurn: unsupported("active turn inspection"),
+};
+
 export const inboundContext = ({
   slack,
   thread,
 }: InboundContextOptions = {}): SlackInboundMessageContext => ({
+  ...activeTurnOperations,
   cancel: unsupported("session cancellation"),
   clear: unsupported("session clearing"),
   compact: unsupported("session compaction"),
-  end: unsupported("session ending"),
+  end: unsupported("session end"),
   isBotMentioned: vi.fn(() => false),
   isDMOrPrivateChannel: vi.fn(() => Promise.resolve(false)),
   isSubscribed: vi.fn(() => Promise.resolve(false)),

@@ -1,11 +1,17 @@
-allowBuilds:
-  lefthook: true
+virtualStoreType: project
+
+permissions:
+  lefthook:
+    build: false
 minimumReleaseAgeExclude:
   - "@ai-sdk/*"
   - ai
   - eve
   - "@eve/*"
   - "@vercel/*"
-ignoredOptionalDependencies:
-  - "@mongodb-js/zstd"
-  - node-liblzma
+  - nitro@3.0.26123000
+
+overrides:
+  "vite@>=8.0.0 <8.3.7": 8.3.8
+  "@mongodb-js/zstd:optional": "-"
+  "node-liblzma:optional": "-"

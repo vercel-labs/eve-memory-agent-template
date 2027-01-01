@@ -1,10 +1,8 @@
 import { defineAgent } from "eve";
 
-import { exceedsSessionInputBudget } from "./lib/limits";
-
 export default defineAgent({
   limits: {
-    sessionUsage: exceedsSessionInputBudget,
+    sessionUsage: ({ window }) => window.inputTokens >= 300_000,
   },
   model: "anthropic/claude-fable-5.2",
 });
